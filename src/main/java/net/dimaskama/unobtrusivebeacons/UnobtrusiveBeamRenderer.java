@@ -1,35 +1,50 @@
 package net.dimaskama.unobtrusivebeacons;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import net.minecraft.client.renderer.RenderPipelines;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BeaconRenderer;
+import net.minecraft.client.renderer.oit.OitStage;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
+import org.jspecify.annotations.Nullable;
 
 public class UnobtrusiveBeamRenderer {
 
-    public static final RenderPipeline RENDER_PIPELINE = RenderPipelines.register(
-            RenderPipeline.builder(RenderPipelines.BEACON_BEAM_SNIPPET)
-                    .withLocation(UnobtrusiveBeacons.id("pipeline/unobstructive_beacon_beam"))
-                    .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                    .build()
-    );
+    public static final RenderPipeline RENDER_PIPELINE = RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
+            .withLocation(UnobtrusiveBeacons.id("pipeline/unobstructive_beacon_beam"))
+            .withVertexShader("core/rendertype_beacon_beam")
+            .withFragmentShader("core/rendertype_beacon_beam")
+            .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+            .withVertexBinding(0, DefaultVertexFormat.BLOCK)
+            .withPrimitiveTopology(PrimitiveTopology.QUADS)
+            .withDepthStencilState(DepthStencilState.DEFAULT)
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+            .build();
     public static final RenderType RENDER_TYPE = RenderType.create(
             "unobstructive_beacon_beam",
-            RenderSetup.builder(RENDER_PIPELINE)
+            RenderSetup.builder(UnobtrusiveBeamRenderer::getPipeline)
                     .withTexture("Sampler0", BeaconRenderer.BEAM_LOCATION)
-                    .setOitPipelines(RenderPipelines.OIT_BEACON_BEAM)
                     .createRenderSetup()
     );
+
+    private static RenderPipeline getPipeline(@Nullable OitStage oitStage) {
+        return oitStage == null
+                ? RENDER_PIPELINE
+                : RenderPipelines.beaconBeam(new RenderPipelines.BeaconBeamParameters(true, oitStage));
+    }
 
     public static void submitBeaconBeam(
             PoseStack poseStack,
